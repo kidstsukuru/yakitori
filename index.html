@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>爆速！三色焼き鳥マスター</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="theme-color" content="#2d3748">
+    <link rel="manifest" href="manifest.json">
+    <!-- スマホやタブレットで「ホーム画面に追加」をしたときに表示されるアイコンだよ！ -->
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #2d3748;
+            touch-action: pan-y;
+            overflow-x: hidden;
+            /* スワイプによるスクロールやリフレッシュを防止 */
+            overscroll-behavior: none;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+
+<body class="flex flex-col items-center justify-center min-h-screen text-white font-sans selection:bg-transparent py-2 sm:py-0">
+
+    <!-- UIヘッダー領域 -->
+    <div class="mb-1 sm:mb-2 text-center w-full max-w-[600px] px-2 sm:px-4">
+        <h1 class="text-xl sm:text-3xl font-black mb-1 text-orange-400 drop-shadow-md tracking-tighter italic">
+            🐔 三色焼き鳥マスター 🐮🐷</h1>
+        <div class="flex items-center justify-between mb-2">
+            <!-- 帰宅ボタン（左） -->
+            <button id="homeButton"
+                class="bg-gray-800/90 hover:bg-gray-700 text-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-gray-600 font-bold text-[9px] sm:text-xs hidden active:scale-90 transition-all">
+                🏠 帰宅
+            </button>
+            <!-- 町の名前（中央） -->
+            <div id="cityDisplay" class="text-[10px] sm:text-sm font-bold text-gray-500 uppercase tracking-[0.2em]">
+                第一の街：下町通り
+            </div>
+            <!-- 休憩ボタン（右） -->
+            <button id="pauseButton"
+                class="bg-gray-800/90 hover:bg-gray-700 text-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-gray-600 font-bold text-[9px] sm:text-xs hidden active:scale-90 transition-all">
+                ☕ 休憩
+            </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1 sm:gap-2 bg-gray-800/80 p-2 sm:p-3 rounded-xl border border-gray-700 shadow-inner">
+            <div class="flex flex-col items-center justify-center border-r border-gray-700/50">
+                <span class="text-gray-500 text-[8px] sm:text-xs uppercase font-bold tracking-widest">Stage</span>
+                <span id="levelDisplay" class="font-mono font-bold text-lg sm:text-2xl text-yellow-400">1/5</span>
+            </div>
+            <div class="flex flex-col items-center justify-center border-r border-gray-700/50">
+                <span class="text-gray-500 text-[8px] sm:text-xs uppercase font-bold tracking-widest">Time</span>
+                <span id="timeDisplay" class="font-mono font-bold text-lg sm:text-2xl text-white">60</span>
+            </div>
+            <div class="flex flex-col items-center justify-center">
+                <span class="text-gray-500 text-[8px] sm:text-xs uppercase font-bold tracking-widest leading-none mb-1">Quota</span>
+                <div id="quotaContainer" class="flex gap-1 overflow-x-auto no-scrollbar max-w-full">
+                    <!-- JSで挿入 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ゲームキャンバス領域 -->
+    <div
+        class="relative rounded-xl overflow-hidden shadow-2xl shadow-orange-900/40 border-2 sm:border-4 border-gray-700 bg-gray-900 w-[calc(100vw-16px)] max-w-[600px]">
+        <canvas id="gameCanvas" width="600" height="600"
+            class="cursor-pointer block w-full h-auto aspect-square"></canvas>
+
+
+
+        <!-- 一時停止オーバーレイ -->
+        <div id="pauseOverlay"
+            class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm z-[80] hidden flex flex-col items-center justify-center transition-all duration-300 opacity-0">
+            <div class="bg-gray-800 p-4 sm:p-8 rounded-3xl border-2 border-orange-500 shadow-2xl text-center mx-4">
+                <span class="text-4xl sm:text-6xl mb-2 sm:mb-4 block">🍵</span>
+                <h2 class="text-2xl sm:text-4xl font-black text-white mb-4 sm:mb-8 tracking-tighter">休憩中...</h2>
+                <button id="resumeButton" class="relative group">
+                    <div
+                        class="absolute -inset-1 bg-gradient-to-r from-orange-600 to-yellow-500 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200">
+                    </div>
+                    <div class="relative px-6 py-3 sm:px-10 sm:py-4 bg-gray-900 rounded-full leading-none flex items-center">
+                        <span class="text-sm sm:text-xl font-black text-orange-100 uppercase tracking-widest">休憩終了（再開）</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- 帰宅確認オーバーレイ -->
+        <div id="confirmOverlay"
+            class="absolute inset-0 bg-gray-900/80 backdrop-blur-sm z-[90] hidden flex flex-col items-center justify-center transition-all duration-300 opacity-0">
+            <div class="bg-gray-800 p-4 sm:p-8 rounded-3xl border-2 border-orange-500 shadow-2xl text-center mx-4">
+                <span class="text-4xl sm:text-6xl mb-2 sm:mb-4 block">🏠</span>
+                <h2 class="text-xl sm:text-3xl font-black text-white mb-2 tracking-tighter">確認</h2>
+                <p class="text-gray-400 mb-4 sm:mb-8 font-bold text-sm sm:text-base">本当に、お店を閉めて帰宅しますか？</p>
+                <div class="flex gap-3 sm:gap-6 justify-center">
+                    <button id="confirmYesButton" class="relative group">
+                        <div
+                            class="absolute -inset-1 bg-gradient-to-r from-red-600 to-orange-500 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200">
+                        </div>
+                        <div class="relative px-6 py-2 sm:px-10 sm:py-3 bg-gray-900 rounded-full leading-none flex items-center">
+                            <span class="text-sm sm:text-lg font-black text-orange-100 uppercase tracking-widest">はい</span>
+                        </div>
+                    </button>
+                    <button id="confirmNoButton" class="relative group">
+                        <div
+                            class="absolute -inset-1 bg-gradient-to-r from-gray-600 to-gray-400 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200">
+                        </div>
+                        <div class="relative px-6 py-2 sm:px-10 sm:py-3 bg-gray-900 rounded-full leading-none flex items-center">
+                            <span class="text-sm sm:text-lg font-black text-gray-200 uppercase tracking-widest">いいえ</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ホーム画面オーバーレイ -->
+        <div id="homeScreen"
+            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/90 backdrop-blur-md z-50 transition-all duration-500">
+            <div class="mb-2 sm:mb-4 transform hover:scale-110 transition-transform cursor-default">
+                <span class="text-5xl sm:text-7xl">🍢</span>
+            </div>
+            <h2
+                class="text-2xl sm:text-4xl font-black text-orange-400 mb-1 sm:mb-2 drop-shadow-[0_2px_10px_rgba(251,146,60,0.5)] text-center px-4 tracking-tighter">
+                爆速！三色焼き鳥マスター
+            </h2>
+            <p class="text-gray-400 mb-6 sm:mb-12 text-sm sm:text-lg font-medium tracking-wide">～焼き網に愛をこめて～</p>
+
+            <button id="startButton" class="relative group">
+                <div
+                    class="absolute -inset-1 bg-gradient-to-r from-orange-600 to-yellow-500 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200 animate-pulse">
+                </div>
+                <div class="relative px-8 py-3 sm:px-12 sm:py-5 bg-gray-900 rounded-full leading-none flex items-center">
+                    <span
+                        class="text-base sm:text-2xl font-black text-orange-100 group-hover:text-white transition duration-200 uppercase tracking-widest">
+                        開店する (START)
+                    </span>
+                </div>
+            </button>
+
+            <!-- つづきからボタン（セーブがあるときだけ見える） -->
+            <button id="continueButton" class="relative group mt-3 sm:mt-4 hidden">
+                <div
+                    class="absolute -inset-1 bg-gradient-to-r from-cyan-600 to-blue-500 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200">
+                </div>
+                <div class="relative px-6 py-2 sm:px-10 sm:py-3 bg-gray-900 rounded-full leading-none flex items-center">
+                    <span id="continueText"
+                        class="text-xs sm:text-lg font-black text-cyan-100 group-hover:text-white transition duration-200 uppercase tracking-widest">
+                        つづきから (CONTINUE)
+                    </span>
+                </div>
+            </button>
+
+            <!-- 暗号コーナー -->
+            <div id="secretCorner" class="mt-4 sm:mt-10 flex flex-col items-center">
+                <div id="secretInputArea" class="flex flex-col items-center">
+                    <p class="text-[10px] text-gray-600 mb-2 uppercase tracking-[0.3em] font-bold">Secret Corner</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="secretInput" maxlength="4" placeholder="????" 
+                            class="bg-gray-800/80 border border-gray-700 rounded-lg px-3 py-1.5 text-center text-orange-400 w-24 text-sm focus:outline-none focus:border-orange-500 transition-all placeholder:text-gray-700 font-mono">
+                        <button id="secretButton" 
+                            class="bg-gray-800 hover:bg-gray-700 text-[10px] px-3 py-1.5 rounded-lg border border-gray-700 transition-colors uppercase font-black text-gray-500 hover:text-orange-400">
+                            Enter
+                        </button>
+                    </div>
+                </div>
+                <!-- 段階選択 -->
+                <div id="stageSelect" class="mt-2 flex flex-col items-center hidden animate-fade-in">
+                    <p class="text-xs text-yellow-500 mb-3 font-black tracking-[0.2em] italic">STAGES UNLOCKED!</p>
+                    <div class="flex gap-3">
+                        <button class="stage-btn hover:scale-110 active:scale-95 transition-all bg-gray-800 border-2 border-orange-900/50 hover:border-orange-500 px-4 py-2 rounded-xl text-xs font-black text-orange-200 shadow-lg" data-city="1">
+                            <span class="block text-[8px] text-gray-500">STAGE 1</span>下町通り
+                        </button>
+                        <button class="stage-btn hover:scale-110 active:scale-95 transition-all bg-gray-800 border-2 border-orange-900/50 hover:border-orange-500 px-4 py-2 rounded-xl text-xs font-black text-orange-200 shadow-lg" data-city="2">
+                            <span class="block text-[8px] text-gray-500">STAGE 2</span>繁華街
+                        </button>
+                        <button class="stage-btn hover:scale-110 active:scale-95 transition-all bg-gray-800 border-2 border-orange-900/50 hover:border-orange-500 px-4 py-2 rounded-xl text-xs font-black text-orange-200 shadow-lg" data-city="3">
+                            <span class="block text-[8px] text-gray-500">STAGE 3</span>ビジネス街
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="absolute bottom-3 sm:bottom-8 text-gray-500 text-[10px] sm:text-xs uppercase tracking-[0.2em]">
+                Master the Art of Yakitori
+            </div>
+        </div>
+
+        <!-- ゲーム状態オーバーレイ (クリア・ゲームオーバー用) -->
+        <div id="gameOverlay"
+            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/80 backdrop-blur-sm z-40 hidden transition-all duration-300 opacity-0">
+            <h2 id="overlayTitle"
+                class="text-3xl sm:text-5xl font-black mb-2 sm:mb-4 drop-shadow-lg text-center px-4 tracking-tighter italic lg:not-italic">
+                STATE
+            </h2>
+            <p id="overlayMessage" class="text-white text-sm sm:text-xl mb-6 sm:mb-10 font-bold opacity-80 px-4"></p>
+
+            <button id="overlayButton" class="relative group">
+                <div id="buttonGlow"
+                    class="absolute -inset-1 bg-gradient-to-r from-orange-600 to-yellow-500 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200 animate-pulse">
+                </div>
+                <div class="relative px-8 py-3 sm:px-14 sm:py-4 bg-gray-900 rounded-full leading-none flex items-center">
+                    <span id="buttonText"
+                        class="text-sm sm:text-xl font-black text-orange-100 group-hover:text-white transition duration-200 uppercase tracking-widest">
+                        NEXT
+                    </span>
+                </div>
+            </button>
+        </div>
+
+        <!-- マップ画面オーバーレイ -->
+        <div id="mapScreen"
+            class="absolute inset-0 bg-gray-900 p-4 sm:p-8 flex flex-col items-center justify-center z-[60] hidden transition-all duration-700 opacity-0">
+            <h3 class="text-lg sm:text-2xl font-black text-yellow-500 mb-6 sm:mb-12 tracking-[0.3em]">TRAVELING...</h3>
+
+            <div
+                class="relative w-full max-w-[400px] h-48 sm:h-64 bg-gray-800 rounded-2xl border-2 border-gray-700 border-dashed flex items-center justify-around overflow-hidden">
+                <div id="cityNode1" class="flex flex-col items-center">
+                    <div
+                        class="w-10 h-10 sm:w-16 sm:h-16 bg-orange-600 rounded-full flex items-center justify-center text-xl sm:text-3xl mb-1 sm:mb-2 shadow-lg ring-2 sm:ring-4 ring-orange-900/50">
+                        🏠</div>
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-tighter">City 1</span>
+                </div>
+
+                <div id="cityNode2" class="flex flex-col items-center opacity-30 transition-opacity duration-1000">
+                    <div
+                        class="w-10 h-10 sm:w-16 sm:h-16 bg-gray-700 rounded-full flex items-center justify-center text-xl sm:text-3xl mb-1 sm:mb-2 grayscale">
+                        🏙️</div>
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-tighter">City 2</span>
+                </div>
+
+                <div id="cityNode3" class="flex flex-col items-center opacity-30 transition-opacity duration-1000">
+                    <div
+                        class="w-10 h-10 sm:w-16 sm:h-16 bg-gray-700 rounded-full flex items-center justify-center text-xl sm:text-3xl mb-1 sm:mb-2 grayscale">
+                        💼</div>
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-tighter">City 3</span>
+                </div>
+
+                <!-- 進行ライン -->
+                <div class="absolute top-1/2 left-0 right-0 border-t-4 border-gray-700 -translate-y-8 z-0"></div>
+                <div id="travelArrow"
+                    class="absolute top-1/2 left-[15%] -translate-y-12 text-4xl transform -rotate-12 -scale-x-100 transition-all duration-[2000ms] ease-in-out z-10">
+                    🏃💨</div>
+            </div>
+
+            <div id="arrivalMessage" class="mt-6 sm:mt-12 text-center opacity-0 transition-opacity duration-500">
+                <p class="text-lg sm:text-2xl font-black text-white mb-2 underline decoration-orange-500 underline-offset-8">
+                    到着：繁華街広場</p>
+                <p class="text-gray-400 text-xs sm:text-sm font-medium">ここではさらに注文が厳しくなるぞ！</p>
+
+                <button id="nextCityButton" class="mt-4 sm:mt-8 relative group">
+                    <div
+                        class="absolute -inset-1 bg-gradient-to-r from-yellow-600 to-orange-500 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200">
+                    </div>
+                    <div class="relative px-6 py-2 sm:px-10 sm:py-3 bg-gray-900 rounded-full leading-none flex items-center">
+                        <span class="text-sm sm:text-lg font-black text-orange-100 uppercase tracking-widest">開店の準備をする</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <p class="mt-2 sm:mt-6 text-gray-300 text-[11px] sm:text-sm max-w-[600px] px-4 text-center leading-relaxed">
+        網をクリックして一番上の肉を選択。別の網をクリックして移動。<br>
+        満杯の網をクリックすると<span class="text-yellow-400 font-bold">一番上の肉同士を交換</span>できます。<br>
+        <span class="text-orange-300 font-bold">同じ種類の肉を3つ</span>重ねて、<span
+            class="text-pink-400 font-bold">網の奥で待っているお客さん</span>に焼き鳥を出荷しよう！
+    </p>
+
+    <script>
+        // 色の定義（肉、串、網など）
+        const COLORS = {
+            bird: '#FAD0C4',  // 鳥（ピンクベージュ）
+            specialBird: '#FFD700', // 少し色が違う鳥（ゴールド/イエロー）
+            beef: '#4A2C11',  // 牛（濃い茶色）
+            pork: '#D6A67A',  // 豚（薄い茶色）
+            shrimp: '#FF7F50', // 海老（オレンジ/コーラル）
+            stick: '#D2B48C', // 竹串
+            grill: '#555555'  // 焼き網の鉄線
+        };
+
+        const CUSTOMER_EMOJIS = ['👦', '👧', '👨', '👩', '👴', '👵', '👱', '👱', '👲', '👳', '👮', '👷', '🧛', '🧜', '🧟'];
+
+        /**
+         * グリル（焼き網）を管理するクラス
+         */
+        class Grill {
+            constructor(x, y, width, height) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.meats = []; // 肉のスタック (0: 一番下, 1: 真ん中, 2: 一番上)
+                this.isClearing = false; // 出荷（消去）アニメーション中か
+                this.clearTimer = 0;
+                this.customerEmoji = CUSTOMER_EMOJIS[Math.floor(Math.random() * CUSTOMER_EMOJIS.length)];
+            }
+
+            // ランダムに3本の肉を配置
+            initRandom(preventClear = true, city = 1) {
+                this.meats = [];
+                this.customerEmoji = CUSTOMER_EMOJIS[Math.floor(Math.random() * CUSTOMER_EMOJIS.length)];
+                let types = ['bird', 'beef', 'pork'];
+                // 街番号を数値として比較
+                if (parseInt(city) === 3) {
+                    types = ['bird', 'beef', 'pork', 'shrimp'];
+                }
+                for (let i = 0; i < 3; i++) {
+                    this.meats.push(types[Math.floor(Math.random() * types.length)]);
+                }
+                // 初期配置でいきなり揃ってしまうのを防ぐ
+                if (preventClear && this.checkClearCondition(city)) {
+                    this.initRandom(preventClear, city);
+                }
+            }
+
+            // 肉を追加
+            push(meat) {
+                if (this.meats.length < 3 && !this.isClearing) {
+                    this.meats.push(meat);
+                    return true;
+                }
+                return false;
+            }
+
+            // 肉を取り出す
+            pop() {
+                if (this.meats.length > 0 && !this.isClearing) {
+                    return this.meats.pop();
+                }
+                return null;
+            }
+
+            // 3つ揃っているか判定
+            // 成功条件（出荷条件）の判定
+            checkClearCondition(currentCity = 1) {
+                if (this.meats.length !== 3) return false;
+
+                const m0 = this.meats[0];
+                const m1 = this.meats[1];
+                const m2 = this.meats[2];
+
+                // 全く同じものが3つ並んでいる場合
+                if (m0 === m1 && m1 === m2) return true;
+
+                return false;
+            }
+
+            // 描画処理
+            draw(ctx, isSelected, now) {
+                const cx = this.x + this.width / 2;
+                const cy = this.y + this.height / 2;
+                const elapsed = this.isClearing ? (now - this.clearTimer) : 0;
+
+                // --- 背景と鉄網の描画 ---
+                ctx.fillStyle = "rgba(0,0,0,0.2)"; // 網の奥の暗がり
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                ctx.strokeStyle = "#333";
+                ctx.lineWidth = 1;
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+
+                ctx.strokeStyle = COLORS.grill;
+                ctx.lineWidth = 3;
+                const padding = 20;
+                // 縦の鉄線
+                for (let i = 1; i <= 4; i++) {
+                    const lx = this.x + padding + (this.width - padding * 2) * (i / 5);
+                    ctx.beginPath();
+                    ctx.moveTo(lx, this.y + padding);
+                    ctx.lineTo(lx, this.y + this.height - padding);
+                    ctx.stroke();
+                }
+                // 横の鉄線
+                for (let i = 1; i <= 4; i++) {
+                    const ly = this.y + padding + (this.height - padding * 2) * (i / 5);
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + padding, ly);
+                    ctx.lineTo(this.x + this.width - padding, ly);
+                    ctx.stroke();
+                }
+
+                // --- お客さんの描画 ---
+                let cY = this.y + 40;
+                let cAlpha = 1.0;
+                let emoji = this.customerEmoji;
+
+                if (this.isClearing) {
+                    emoji = '😍';
+                    if (elapsed > 400) {
+                        const p = Math.min(1, (elapsed - 400) / 400);
+                        cY -= p * 50; // 喜んで上に帰る
+                        cAlpha = 1 - p;
+                    }
+                } else {
+                    cY += Math.sin(now * 0.005 + this.x) * 5; // ふわふわ待機
+                }
+
+                ctx.globalAlpha = Math.max(0, cAlpha);
+
+                // お客さんの足元の影
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(cx, this.y + 65, 20, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.font = '50px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(emoji, cx, cY);
+
+                if (this.isClearing && elapsed < 600) {
+                    ctx.font = '24px sans-serif';
+                    ctx.fillText('💖', cx + 30, cY - 20);
+                }
+                ctx.globalAlpha = 1.0;
+
+                // --- 肉と串のスライド計算 ---
+                let slideY = 0;
+                let meatAlpha = 1.0;
+                if (this.isClearing) {
+                    const p1 = Math.min(1, elapsed / 400);
+                    slideY = -p1 * 40; // お客さんの口元へスライド
+                    if (elapsed > 400) {
+                        meatAlpha = 1.0 - Math.min(1, (elapsed - 400) / 400); // 一緒にフェードアウト
+                    }
+                }
+
+                ctx.globalAlpha = Math.max(0, meatAlpha);
+
+                // --- 竹串の描画 ---
+                ctx.fillStyle = COLORS.stick;
+                ctx.fillRect(cx - 3, this.y + 50 + slideY, 6, this.height - 80);
+                // 串の先端を尖らせる
+                ctx.beginPath();
+                ctx.moveTo(cx - 3, this.y + 50 + slideY);
+                ctx.lineTo(cx + 3, this.y + 50 + slideY);
+                ctx.lineTo(cx, this.y + 35 + slideY);
+                ctx.fill();
+
+                // --- 肉の描画 ---
+                const meatWidth = 90;
+                const meatHeight = 40;
+                const startY = this.y + this.height - 45 + slideY; // 一番下の肉の中心Y座標
+                const gap = 40; // 肉同士の間隔
+
+                // 出荷中は半透明にして光らせる (フェードアウト前)
+                if (this.isClearing && elapsed <= 400) {
+                    ctx.globalAlpha = 0.8;
+                    ctx.shadowColor = "#FFF";
+                    ctx.shadowBlur = 15;
+                }
+
+                for (let i = 0; i < this.meats.length; i++) {
+                    const type = this.meats[i];
+                    let my = startY - i * gap;
+
+                    // 選択状態なら一番上の肉を浮かせる
+                    if (isSelected && i === this.meats.length - 1) {
+                        my -= 15;
+                        ctx.shadowColor = "yellow";
+                        ctx.shadowBlur = 15;
+                    } else if (!this.isClearing || elapsed > 400) {
+                        ctx.shadowColor = "rgba(0,0,0,0.5)";
+                        ctx.shadowBlur = 5;
+                    }
+
+                    ctx.fillStyle = COLORS[type];
+
+                    // 肉本体の描画 (角丸矩形)
+                    ctx.beginPath();
+                    ctx.roundRect(cx - meatWidth / 2, my - meatHeight / 2, meatWidth, meatHeight, 12);
+                    ctx.fill();
+
+                    // 立体感を出すためのシャドウ
+                    ctx.fillStyle = "rgba(0,0,0,0.15)";
+                    ctx.beginPath();
+                    ctx.roundRect(cx - meatWidth / 2, my, meatWidth, meatHeight / 2, { bl: 12, br: 12, tl: 0, tr: 0 });
+                    ctx.fill();
+
+                    // 美味しそうな「焦げ目」の演出
+                    ctx.strokeStyle = "rgba(40, 10, 0, 0.3)";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 15, my - 10);
+                    ctx.lineTo(cx + 5, my + 5);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(cx + 15, my - 8);
+                    ctx.lineTo(cx + 30, my + 8);
+                    ctx.stroke();
+                }
+
+                ctx.shadowColor = "transparent";
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        /**
+         * ゲーム全体を管理するクラス
+         */
+        class Game {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.width = canvas.width;
+                this.height = canvas.height;
+                this.cellSize = this.width / 3;
+
+                this.grills = [];
+                this.selectedGrillIndex = null;
+
+                this.level = 1;
+                this.city = 1;
+                this.maxLevel = 5; // 各街に5レベル
+                this.state = 'TITLE'; // TITLE, PLAY, CLEAR, ALL_CLEAR, OVER, MAP
+                this.isPaused = false;
+                this.pausedTime = 0; // 一時停止した瞬間の残り時間保持用
+                this.score = 0;
+                this.goal = 10;
+                this.timeLimit = 60; // 60秒
+                this.remainingTime = this.timeLimit;
+
+                this.cityNames = ["下町通り", "繁華街広場", "ビジネス町"];
+
+                this.particles = [];
+                this.messages = [];
+
+                // UIのキャッシュ用
+                this.lastTimeDisplay = -1;
+                this.lastScoreDisplay = -1;
+                this.lastGoalDisplay = -1;
+                this.lastLevelDisplay = -1;
+                this.timeEl = document.getElementById('timeDisplay');
+                this.scoreEl = document.getElementById('scoreDisplay');
+                this.goalEl = document.getElementById('goalDisplay');
+                this.levelEl = document.getElementById('levelDisplay');
+                this.cityEl = document.getElementById('cityDisplay');
+                this.quotaContainer = document.getElementById('quotaContainer');
+                this.confirmOverlay = document.getElementById('confirmOverlay');
+                this.confirmYesButton = document.getElementById('confirmYesButton');
+                this.confirmNoButton = document.getElementById('confirmNoButton');
+
+                this.mapScreen = document.getElementById('mapScreen');
+                this.travelArrow = document.getElementById('travelArrow');
+                this.arrivalMessage = document.getElementById('arrivalMessage');
+                this.cityNode1 = document.getElementById('cityNode1');
+                this.cityNode2 = document.getElementById('cityNode2');
+                this.cityNode3 = document.getElementById('cityNode3');
+                this.nextCityButton = document.getElementById('nextCityButton');
+                this.pauseButton = document.getElementById('pauseButton');
+                this.homeButton = document.getElementById('homeButton');
+                this.pauseOverlay = document.getElementById('pauseOverlay');
+                this.resumeButton = document.getElementById('resumeButton');
+
+                // セーブデータがあれば読み込む
+                this.loadGame();
+
+                this.initGrills();
+
+                // つづきからボタンの設定
+                this.continueButton = document.getElementById('continueButton');
+                this.continueText = document.getElementById('continueText');
+                this.updateContinueButton();
+
+                // スマホやPCのクリック・タップイベント
+                this.canvas.addEventListener('mousedown', this.onClick.bind(this));
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault(); // スクロール防止
+                    this.onClick(e.touches[0]);
+                }, { passive: false });
+
+                this.lastTime = performance.now();
+
+                // --- HTMLオーバーレイの初期設定 ---
+                this.homeScreen = document.getElementById('homeScreen');
+                this.gameOverlay = document.getElementById('gameOverlay');
+                this.overlayTitle = document.getElementById('overlayTitle');
+                this.overlayMessage = document.getElementById('overlayMessage');
+                this.overlayButton = document.getElementById('overlayButton');
+                this.buttonText = document.getElementById('buttonText');
+                this.buttonGlow = document.getElementById('buttonGlow');
+
+                // 開店ボタン（最初からスタート）
+                document.getElementById('startButton').onclick = (e) => {
+                    e.stopPropagation();
+                    this.city = 1;
+                    this.level = 1;
+                    this.startGame();
+                };
+
+                // つづきからボタン（セーブデータから再開）
+                document.getElementById('continueButton').onclick = (e) => {
+                    e.stopPropagation();
+                    // loadGameで読み込み済みのcity/levelを使う
+                    this.startGame();
+                };
+
+                // 汎用オーバーレイボタン (NEXT / RETRY / HOME)
+                this.overlayButton.onclick = (e) => {
+                    e.stopPropagation();
+                    if (this.state === 'CLEAR') {
+                        if (this.level === this.maxLevel && (this.city === 1 || this.city === 2)) {
+                            this.showMap();
+                        } else {
+                            this.startGame(true);
+                        }
+                    } else if (this.state === 'OVER') {
+                        this.startGame(false, true);
+                    } else if (this.state === 'ALL_CLEAR') {
+                        location.reload();
+                    }
+                };
+
+                // マップ後の次都市開始ボタン
+                this.nextCityButton.onclick = (e) => {
+                    e.stopPropagation();
+                    this.city++; // 1->2, 2->3
+                    this.level = 0; // startGame(true)でLevel 1になる
+                    this.startGame(true);
+                };
+
+                // 一時停止ボタン
+                this.pauseButton.onclick = (e) => {
+                    e.stopPropagation();
+                    this.togglePause();
+                };
+
+                // 再開ボタン
+                this.resumeButton.onclick = (e) => {
+                    e.stopPropagation();
+                    this.togglePause();
+                };
+
+                // 家に帰るボタン
+                this.homeButton.onclick = (e) => {
+                    e.stopPropagation();
+                    this.showConfirmHome();
+                };
+
+                this.confirmYesButton.onclick = (e) => {
+                    e.stopPropagation();
+                    this.hideConfirmHome();
+                    this.returnToTitle();
+                };
+
+                this.confirmNoButton.onclick = (e) => {
+                    e.stopPropagation();
+                    this.hideConfirmHome();
+                };
+
+                requestAnimationFrame(this.loop.bind(this));
+            }
+
+            initGrills() {
+                this.grills = [];
+                for (let row = 0; row < 3; row++) {
+                    for (let col = 0; col < 3; col++) {
+                        const x = col * this.cellSize;
+                        const y = row * this.cellSize;
+                        const grill = new Grill(x, y, this.cellSize, this.cellSize);
+                        this.grills.push(grill);
+                    }
+                }
+
+                // 都市に応じた具材タイプ
+                let types = ['bird', 'beef', 'pork'];
+                if (parseInt(this.city) === 3) {
+                    types = ['bird', 'beef', 'pork', 'shrimp'];
+                }
+
+                // 移動用の空きスペースを作るため、9つの網のうち7つだけに肉を配置
+                const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+                for (let i = 0; i < 7; i++) {
+                    this.grills[indices[i]].initRandom(true, this.city);
+                }
+            }
+
+            startGame(isNextLevel = false, isRetry = false) {
+                if (isNextLevel) {
+                    this.level++;
+                } else if (isRetry) {
+                    // リトライ時はレベルをそのままにする
+                } else {
+                    // 最初からの場合はレベル1に戻す
+                    this.level = 1;
+                }
+
+                this.state = 'PLAY';
+                this.scoreMap = {}; // 具材ごとの現在の数
+                this.quotaMap = {}; // 具材ごとの必要数
+                this.meatEmojis = { bird: '🐔', beef: '🐮', pork: '🐷', shrimp: '🦐' };
+
+                // 各段階・レベルごとのノルマ個別の設定
+                let baseQuota = 3;
+                let types = ['bird', 'beef', 'pork'];
+
+                if (this.city === 1) {
+                    baseQuota = 3 + (this.level - 1);
+                    this.timeLimit = 60;
+                } else if (this.city === 2) {
+                    baseQuota = 8 + (this.level - 1);
+                    this.timeLimit = 80;
+                } else if (this.city === 3) {
+                    baseQuota = 3 + (this.level - 1);
+                    types = ['bird', 'beef', 'pork', 'shrimp'];
+                    this.timeLimit = 100;
+                }
+
+                // マップの初期化
+                types.forEach(type => {
+                    this.quotaMap[type] = baseQuota;
+                    this.scoreMap[type] = 0;
+                });
+
+                this.remainingTime = this.timeLimit;
+                this.initGrills();
+                this.selectedGrillIndex = null;
+                this.startTime = performance.now();
+                this.particles = [];
+                this.messages = [];
+                this.updateUI();
+
+                // オーバーレイを隠す
+                this.homeScreen.style.opacity = '0';
+                this.gameOverlay.style.opacity = '0';
+                this.mapScreen.style.opacity = '0';
+                this.pauseOverlay.style.opacity = '0';
+                this.isPaused = false;
+
+                setTimeout(() => {
+                    this.homeScreen.classList.add('hidden');
+                    this.gameOverlay.classList.add('hidden');
+                    this.mapScreen.classList.add('hidden');
+                    this.pauseOverlay.classList.add('hidden');
+                    // ゲーム開始時に一時停止ボタンを表示
+                    this.pauseButton.classList.remove('hidden');
+                    this.homeButton.classList.remove('hidden');
+                }, 500);
+            }
+
+            // 帰宅確認の表示
+            showConfirmHome() {
+                if (this.state !== 'PLAY') return;
+                
+                // 一時停止状態にする
+                if (!this.isPaused) {
+                    this.isPaused = true;
+                    this.pausedTime = this.remainingTime;
+                }
+
+                this.confirmOverlay.classList.remove('hidden');
+                requestAnimationFrame(() => this.confirmOverlay.style.opacity = '1');
+            }
+
+            // 帰宅確認を閉じる（いいえ）
+            hideConfirmHome() {
+                this.confirmOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    this.confirmOverlay.classList.add('hidden');
+                    // 元々一時停止中でなかったなら、再開させる
+                    // ※一時停止メニューを経由している場合は一時停止のまま
+                    if (this.isPaused && !this.pauseOverlay.classList.contains('hidden')) {
+                        // ポーズメニューが出ているならそのまま
+                    } else {
+                        // そうでなければ再開（togglePauseの再開ロジックを流用）
+                        this.isPaused = false;
+                        this.startTime = performance.now() - (this.timeLimit - this.pausedTime) * 1000;
+                        this.pauseButton.classList.remove('hidden');
+                        this.homeButton.classList.remove('hidden');
+                    }
+                }, 300);
+            }
+
+            returnToTitle() {
+                this.state = 'TITLE';
+                this.isPaused = false;
+                this.pauseOverlay.style.opacity = '0';
+                this.gameOverlay.style.opacity = '0';
+                this.mapScreen.style.opacity = '0';
+
+                this.homeScreen.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    this.homeScreen.style.opacity = '1';
+                });
+
+                // 各種オーバーレイを一定時間後に物理的に隠す
+                setTimeout(() => {
+                    this.pauseOverlay.classList.add('hidden');
+                    this.gameOverlay.classList.add('hidden');
+                    this.mapScreen.classList.add('hidden');
+                    this.pauseButton.classList.add('hidden');
+                    this.homeButton.classList.add('hidden');
+                }, 500);
+            }
+
+            togglePause() {
+                if (this.state !== 'PLAY') return;
+
+                if (!this.isPaused) {
+                    // 一時停止開始
+                    this.isPaused = true;
+                    this.pausedTime = this.remainingTime;
+                    this.pauseOverlay.classList.remove('hidden');
+                    requestAnimationFrame(() => this.pauseOverlay.style.opacity = '1');
+                    // 一時停止中は休憩ボタンを隠す
+                    this.pauseButton.classList.add('hidden');
+                } else {
+                    // 再開
+                    this.isPaused = false;
+                    this.startTime = performance.now() - (this.timeLimit - this.pausedTime) * 1000;
+                    this.pauseOverlay.style.opacity = '0';
+                    setTimeout(() => {
+                        this.pauseOverlay.classList.add('hidden');
+                        // 再開したら休憩ボタンを再表示
+                        this.pauseButton.classList.remove('hidden');
+                    }, 300);
+                }
+            }
+
+            onClick(e) {
+                if (this.isPaused) return; // 一時停止中は操作不可
+                if (this.state === 'TITLE') {
+                    // TITLE状態はHTMLオーバーレイのボタンで制御
+                    return;
+                } else if (this.state === 'ALL_CLEAR') {
+                    // 全クリア時は一旦タイトルへ
+                    location.reload();
+                    return;
+                } else if (this.state === 'OVER') {
+                    this.startGame(false, true); // 同じレベルでリトライ
+                    return;
+                } else if (this.state === 'CLEAR') {
+                    this.startGame(true);  // 次のレベルへ進む
+                    return;
+                }
+
+                const rect = this.canvas.getBoundingClientRect();
+                // レスポンシブに縮小されたCanvasの座標ズレを補正
+                const scaleX = this.canvas.width / rect.width;
+                const scaleY = this.canvas.height / rect.height;
+                const x = (e.clientX - rect.left) * scaleX;
+                const y = (e.clientY - rect.top) * scaleY;
+
+                const col = Math.floor(x / this.cellSize);
+                const row = Math.floor(y / this.cellSize);
+                const index = row * 3 + col;
+
+                if (index >= 0 && index < 9) {
+                    this.handleGrillClick(index);
+                }
+            }
+
+            handleGrillClick(index) {
+                const clickedGrill = this.grills[index];
+
+                if (clickedGrill.isClearing) return; // 出荷中は操作不可
+
+                if (this.selectedGrillIndex === null) {
+                    // 何も選択されていない時、肉があれば選択
+                    if (clickedGrill.meats.length > 0) {
+                        this.selectedGrillIndex = index;
+                    }
+                } else {
+                    if (this.selectedGrillIndex === index) {
+                        // 同じ網をクリックでキャンセル
+                        this.selectedGrillIndex = null;
+                    } else {
+                        // 別の網へ移動を試みる
+                        const sourceGrill = this.grills[this.selectedGrillIndex];
+                        const targetGrill = clickedGrill;
+
+                        if (targetGrill.meats.length < 3) {
+                            // 通常の移動（空きスペースへ）
+                            const meat = sourceGrill.pop();
+                            targetGrill.push(meat);
+                            this.selectedGrillIndex = null;
+                        } else {
+                            // 満杯の場合は一番上の肉同士を「交換」する
+                            const sourceMeat = sourceGrill.pop();
+                            const targetMeat = targetGrill.pop();
+
+                            targetGrill.push(sourceMeat);
+                            sourceGrill.push(targetMeat);
+
+                            this.selectedGrillIndex = null;
+                        }
+
+                        // 揃ったか判定
+                        if (targetGrill.checkClearCondition(this.city)) {
+                            this.handleClear(targetGrill);
+                        }
+                        // 交換の場合は移動元の網も揃う可能性がある
+                        if (sourceGrill.checkClearCondition(this.city)) {
+                            this.handleClear(sourceGrill);
+                        }
+                    }
+                }
+            }
+
+            handleClear(grill) {
+                grill.isClearing = true;
+                grill.clearTimer = performance.now();
+                
+                // 出荷した具材のスコアを更新
+                const type = grill.meats[0];
+                if (this.scoreMap[type] !== undefined) {
+                    this.scoreMap[type]++;
+                }
+                this.updateUI();
+
+                const cx = grill.x + grill.width / 2;
+                const cy = grill.y + grill.height / 2;
+
+                // 肉の色に合わせてパーティクル生成
+                this.addParticles(cx, cy, grill.meats[0]);
+                this.messages.push({ text: "完成！", x: cx, y: cy, life: 1.0 });
+
+                // 全てのノルマを達成したか判定
+                let allCleared = true;
+                for (let type in this.quotaMap) {
+                    if (this.scoreMap[type] < this.quotaMap[type]) {
+                        allCleared = false;
+                        break;
+                    }
+                }
+
+                if (allCleared) {
+                    if (this.level >= this.maxLevel) {
+                        if (this.city === 1 || this.city === 2) {
+                            this.showOverlay('CLEAR'); // 次はマップ（City 2 または City 3）へ
+                        } else {
+                            this.showOverlay('ALL_CLEAR'); // ビジネス町（City 3）クリアで完全クリア
+                        }
+                    } else {
+                        this.showOverlay('CLEAR');
+                    }
+                }
+            }
+
+            // オーバーレイ表示時に一時停止ボタンを隠す
+            hidePauseButton() {
+                this.pauseButton.classList.add('hidden');
+                this.homeButton.classList.add('hidden');
+            }
+
+            addParticles(x, y, type) {
+                const color = COLORS[type];
+                for (let i = 0; i < 25; i++) {
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        vx: (Math.random() - 0.5) * 12,
+                        vy: (Math.random() - 0.5) * 12,
+                        life: 1.0,
+                        color: color
+                    });
+                }
+            }
+
+            updateUI() {
+                const sec = Math.ceil(this.remainingTime);
+                if (this.lastTimeDisplay !== sec) {
+                    this.timeEl.innerText = sec;
+                    // 時間が少ないと赤くする
+                    this.timeEl.className = `font-mono font-bold text-2xl sm:text-3xl ${sec <= 10 ? 'text-red-500 animate-pulse' : 'text-white'}`;
+                    this.lastTimeDisplay = sec;
+                }
+
+                if (this.lastLevelDisplay !== this.level) {
+                    this.levelEl.innerText = this.level + '/' + this.maxLevel;
+                    this.lastLevelDisplay = this.level;
+                }
+
+                const cityKanji = ["一", "二", "三"][this.city - 1] || "？";
+                const cityName = `第${cityKanji}の街：${this.cityNames[this.city - 1]}`;
+                if (this.cityEl.innerText !== cityName) {
+                    this.cityEl.innerText = cityName;
+                }
+
+                // ノルマ表示の更新
+                if (this.quotaMap && this.scoreMap) {
+                    let html = '';
+                    for (let type in this.quotaMap) {
+                        const score = this.scoreMap[type];
+                        const quota = this.quotaMap[type];
+                        const emoji = this.meatEmojis[type];
+                        const isDone = score >= quota;
+                        html += `
+                            <div class="flex flex-col items-center bg-gray-900/40 px-1.5 py-0.5 rounded border ${isDone ? 'border-green-500 shadow-[0_0_5px_rgba(34,197,94,0.3)]' : 'border-gray-700'} min-w-[32px]">
+                                <span class="text-xs sm:text-sm leading-none mb-0.5">${emoji}</span>
+                                <span class="font-mono font-black text-[9px] sm:text-xs leading-none ${isDone ? 'text-green-400' : 'text-yellow-400'}">${score}/${quota}</span>
+                            </div>
+                        `;
+                    }
+                    this.quotaContainer.innerHTML = html;
+                }
+            }
+
+            update(dt, now) {
+                if (this.state === 'PLAY') {
+                    const elapsed = (now - this.startTime) / 1000;
+                    this.remainingTime = Math.max(0, this.timeLimit - elapsed);
+                    this.updateUI();
+
+                    if (this.remainingTime <= 0) {
+                        this.showOverlay('OVER');
+                    }
+
+                    // 出荷アニメーション後の補充処理
+                    this.grills.forEach(grill => {
+                        if (grill.isClearing) {
+                            if (now - grill.clearTimer > 800) { // 0.8秒待ってから補充
+                                grill.isClearing = false;
+                                grill.initRandom(false, this.city); // 補充時は偶然揃ってもOK（連鎖）
+                                if (grill.checkClearCondition(this.city)) {
+                                    this.handleClear(grill);
+                                }
+                            }
+                        }
+                    });
+
+                    // パーティクルの更新
+                    for (let i = this.particles.length - 1; i >= 0; i--) {
+                        let p = this.particles[i];
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.life -= dt * 1.5;
+                        if (p.life <= 0) this.particles.splice(i, 1);
+                    }
+
+                    // メッセージの更新
+                    for (let i = this.messages.length - 1; i >= 0; i--) {
+                        let m = this.messages[i];
+                        m.y -= 40 * dt; // 上にふわっと登る
+                        m.life -= dt;
+                        if (m.life <= 0) this.messages.splice(i, 1);
+                    }
+                }
+            }
+
+            // --- セーブ：進み具合をローカルストレージに保存する ---
+            saveGame() {
+                const data = {
+                    city: this.city,   // 今いる街
+                    level: this.level  // 今のレベル
+                };
+                localStorage.setItem('yakitoriSave', JSON.stringify(data));
+            }
+
+            // --- ロード：ローカルストレージからセーブデータを読み込む ---
+            loadGame() {
+                const raw = localStorage.getItem('yakitoriSave');
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    this.city = data.city || 1;
+                    this.level = data.level || 1;
+                }
+            }
+
+            // --- つづきからボタンの表示を更新する ---
+            updateContinueButton() {
+                const raw = localStorage.getItem('yakitoriSave');
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    // セーブデータがあれば「つづきから」ボタンを見せる
+                    this.continueButton.classList.remove('hidden');
+                    const cityName = this.cityNames[(data.city || 1) - 1];
+                    this.continueText.innerText = `つづきから（${cityName} Lv${data.level || 1}）`;
+                } else {
+                    this.continueButton.classList.add('hidden');
+                }
+            }
+
+            showOverlay(state) {
+                this.state = state;
+                this.hidePauseButton();
+                this.gameOverlay.classList.remove('hidden');
+
+                // デザインのリセット
+                this.overlayTitle.className = "text-5xl font-black mb-4 drop-shadow-lg text-center px-4 tracking-tighter";
+                this.buttonGlow.className = "absolute -inset-1 rounded-full blur opacity-75 group-hover:opacity-100 transition duration-200 animate-pulse";
+
+                if (state === 'CLEAR') {
+                    if (this.level === this.maxLevel && (this.city === 1 || this.city === 2)) {
+                        this.overlayTitle.innerText = `STAGE ${this.city} COMPLETE!`;
+                        this.overlayTitle.classList.add("text-orange-400");
+                        if (this.city === 1) {
+                            this.overlayMessage.innerText = "下町での伝説が始まった。次なる街へ。";
+                        } else {
+                            this.overlayMessage.innerText = "繁華街の胃袋を掴んだ！ついに最終地点へ。";
+                        }
+                        this.buttonText.innerText = "GO TO WORLD MAP";
+                    } else {
+                        this.overlayTitle.innerText = "LEVEL CLEAR!";
+                        this.overlayTitle.classList.add("text-yellow-400");
+                        this.overlayMessage.innerText = "疲れた者たちを癒した…！";
+                        this.buttonText.innerText = "NEXT LEVEL";
+                    }
+                    // クリアしたのでセーブする
+                    this.saveGame();
+                    this.buttonGlow.classList.add("from-green-600", "to-cyan-400");
+                } else if (state === 'OVER') {
+                    this.overlayTitle.innerText = "TIME UP!";
+                    this.overlayTitle.classList.add("text-red-500");
+                    this.overlayMessage.innerText = "修行が足りぬぞ！";
+                    this.buttonText.innerText = "RETRY";
+                    this.buttonGlow.classList.add("from-red-600", "to-orange-500");
+                } else if (state === 'ALL_CLEAR') {
+                    this.overlayTitle.innerText = "ALL CLEAR!";
+                    this.overlayTitle.classList.add("text-orange-400");
+                    this.overlayMessage.innerText = "免許皆伝！三色焼き鳥の真意を悟った。";
+                    this.buttonText.innerText = "RETURN HOME";
+                    this.buttonGlow.classList.add("from-purple-600", "to-pink-500");
+                }
+
+                requestAnimationFrame(() => {
+                    this.gameOverlay.style.opacity = '1';
+                });
+            }
+
+            // マップ画面の表示とアニメーション
+            showMap() {
+                this.state = 'MAP';
+                this.gameOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    this.gameOverlay.classList.add('hidden');
+                    this.mapScreen.classList.remove('hidden');
+                    requestAnimationFrame(() => {
+                        this.mapScreen.style.opacity = '1';
+
+                        // 移動アニメーション開始
+                        setTimeout(() => {
+                            const targetLeft = this.city === 1 ? '50%' : '85%';
+                            this.travelArrow.style.left = targetLeft;
+
+                            if (this.city === 1) {
+                                this.cityNode2.style.opacity = '1';
+                                this.cityNode2.querySelector('div').classList.remove('grayscale');
+                                this.cityNode2.querySelector('div').classList.add('bg-orange-600', 'ring-4', 'ring-orange-900/50');
+                            } else {
+                                this.cityNode3.style.opacity = '1';
+                                this.cityNode3.querySelector('div').classList.remove('grayscale');
+                                this.cityNode3.querySelector('div').classList.add('bg-orange-600', 'ring-4', 'ring-orange-900/50');
+                            }
+
+                            setTimeout(() => {
+                                const nextCityName = this.cityNames[this.city];
+                                this.arrivalMessage.querySelector('p:first-child').innerText = `到着：${nextCityName}`;
+                                if (this.city === 2) {
+                                    this.arrivalMessage.querySelector('p:last-of-type').innerText = "究極の「ねぎま」を作る時が来た！";
+                                }
+                                this.arrivalMessage.style.opacity = '1';
+                            }, 2000);
+                        }, 800);
+                    });
+                }, 400);
+            }
+
+            draw(now) {
+                this.ctx.clearRect(0, 0, this.width, this.height);
+
+                // 各網の描画
+                this.grills.forEach((grill, index) => {
+                    grill.draw(this.ctx, this.selectedGrillIndex === index, now);
+                });
+
+                // パーティクルの描画
+                this.particles.forEach(p => {
+                    this.ctx.globalAlpha = p.life;
+                    this.ctx.fillStyle = p.color;
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+                    this.ctx.fill();
+                });
+                this.ctx.globalAlpha = 1.0;
+
+                // 完成メッセージの描画
+                this.ctx.textAlign = "center";
+                this.ctx.textBaseline = "middle";
+                this.messages.forEach(m => {
+                    this.ctx.globalAlpha = m.life;
+                    this.ctx.fillStyle = "#FFDF00";
+                    this.ctx.strokeStyle = "#B8860B";
+                    this.ctx.lineWidth = 5;
+                    this.ctx.font = "bold 36px sans-serif";
+                    this.ctx.strokeText(m.text, m.x, m.y);
+                    this.ctx.fillText(m.text, m.x, m.y);
+                });
+                this.ctx.globalAlpha = 1.0;
+
+                // プレイ中以外はCanvas全体を少し暗くする（オーバーレイを目立たせる）
+                if (this.state !== 'PLAY' && this.state !== 'TITLE') {
+                    this.ctx.fillStyle = "rgba(0,0,0,0.4)";
+                    this.ctx.fillRect(0, 0, this.width, this.height);
+                }
+            }
+
+            loop(now) {
+                const dt = (now - this.lastTime) / 1000;
+                this.lastTime = now;
+
+                if (!this.isPaused) {
+                    this.update(dt, now);
+                }
+                this.draw(now);
+
+                requestAnimationFrame(this.loop.bind(this));
+            }
+        }
+
+        // Canvasの初期化とゲーム起動
+        const canvas = document.getElementById('gameCanvas');
+        const game = new Game(canvas);
+
+        // --- 暗号コーナーのロジック ---
+        const secretInput = document.getElementById('secretInput');
+        const secretButton = document.getElementById('secretButton');
+        const stageSelect = document.getElementById('stageSelect');
+        const secretInputArea = document.getElementById('secretInputArea');
+
+        secretButton.onclick = (e) => {
+            e.stopPropagation();
+            if (secretInput.value === '1228') {
+                secretInputArea.classList.add('hidden');
+                stageSelect.classList.remove('hidden');
+            } else {
+                secretInput.value = '';
+                secretInput.placeholder = 'MISS!';
+                secretInput.classList.add('border-red-500');
+                setTimeout(() => {
+                    secretInput.placeholder = '????';
+                    secretInput.classList.remove('border-red-500');
+                }, 1000);
+            }
+        };
+
+        // Enterキーでも送信できるようにする
+        secretInput.onkeydown = (e) => {
+            if (e.key === 'Enter') {
+                secretButton.click();
+            }
+        };
+
+        document.querySelectorAll('.stage-btn').forEach(btn => {
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                // クリックされたのがボタン自体か、中のspanかに関わらずdata-cityを取得
+                const target = e.target.closest('.stage-btn');
+                const city = parseInt(target.dataset.city);
+                game.city = city;
+                game.level = 1;
+                game.startGame();
+            };
+        });
+
+    </script>
+
+    <!-- サービスワーカーを登録して、オフラインでも動くようにする -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js')
+                .then(() => console.log('サービスワーカー登録OK！'))
+                .catch((err) => console.log('サービスワーカー登録失敗:', err));
+        }
+    </script>
+</body>
+
+</html>
